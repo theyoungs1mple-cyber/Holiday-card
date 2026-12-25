@@ -278,7 +278,9 @@ const SRC = { css: $('css').textContent, tpl: $('tpl').innerHTML, imap: $('imap'
 let STATE = { card: null };
 try { STATE = JSON.parse($('state').textContent) || STATE; } catch {}
 const STANDALONE = !(window.claude && window.claude.use); // a plain browser: file://, GitHub Pages, etc.
-if (STANDALONE) { try { const s = JSON.parse(localStorage.getItem('hc-state') || 'null'); if (s && Array.isArray(s.cards)) STATE = s; } catch {} }
+if (STANDALONE && (!Array.isArray(STATE.cards) || STATE.cards.length === 0)) {
+  try { const s = JSON.parse(localStorage.getItem('hc-state') || 'null'); if (s && Array.isArray(s.cards)) STATE = s; } catch {}
+}
 if (!Array.isArray(STATE.cards)) STATE.cards = [];
 $('root').append($('tpl').content.cloneNode(true));
 
@@ -2251,7 +2253,7 @@ async function fingerprint(id) { const h = new Uint8Array(await crypto.subtle.di
 let store = null, uid = null;
 function localStore() {
   let d = {}; try { d = JSON.parse(localStorage.getItem('hc-store') || '{}') || {}; } catch {}
-  if (STANDALONE && STATE.keys) d = { ...d, keys: { ...STATE.keys, ...(d.keys || {}) } };
+  if (STANDALONE && STATE.keys) d = { ...d, keys: { ...(d.keys || {}), ...STATE.keys } };
   return { data: d, async save(n) { try { localStorage.setItem('hc-store', JSON.stringify(n)); } catch {} this.data = n; } };
 }
 async function openStore() {
@@ -2270,14 +2272,14 @@ async function loadMine() {
     .sort((a, b) => ((b.card && b.card.at) || 0) - ((a.card && a.card.at) || 0));
 }
 const DEFAULT_SHARE_URL = 'https://theyoungs1mple-cyber.github.io/Holiday-cards/';
-const linkFor = m => ((store && store.data.shareUrl) || DEFAULT_SHARE_URL).split('#')[0] + '#' + m.key;
+const linkFor = m => DEFAULT_SHARE_URL + '#' + m.key;
 const lastFrom = () => { const m = mine.find(m => m.card && m.card.from); return m ? m.card.from : ''; };
 const shortDate = t => t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
 
 /* ---------- routing ---------- */
 let hashKey = '', found = null, tourTpl = SAMPLE.tpl;
 async function readHash() {
-  let h = ''; try { h = decodeURIComponent((location.hash || '').slice(1)); } catch {}
+  let h = ''; try { h = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch {}
   hashKey = KEY_RE.test(h) ? h : '';
   found = hashKey && crypto.subtle ? await findCard(hashKey) : null;
   if (!hashKey && TEMPLATES.some(t => t.id === h)) tourTpl = h;
